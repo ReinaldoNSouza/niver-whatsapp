@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#764ba2">
+<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3664/3664834.png">
+
+<script>
+  // Registro do Service Worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('Service Worker registrado!'))
+        .catch(err => console.log('Erro ao registrar SW', err));
+    });
+  }
+</script>    
+
+<meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feliz Aniversário WhatsApp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors duration-300">
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <div class="gradient-bg rounded-lg p-6 mb-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold flex items-center">
+                        <i class="fab fa-whatsapp mr-3"></i>
+                        Feliz Aniversário
+                    </h1>
+                    <p class="text-white/80 mt-1">Sistema automatizado de envio de mensagens de aniversário</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-2xl font-bold" id="currentDate"></div>
+                    <div class="text-white/80">Hoje</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6">
+            <div class="space-y-6">
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-upload mr-2 text-blue-500"></i>
+                        Upload de Dados
+                    </h2>
+                    
+                    <div class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden">
+                        <div id="uploadArea" class="cursor-pointer" onclick="document.getElementById('fileInput').click()">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                            <p class="text-gray-600 dark:text-gray-300">Clique para fazer upload</p>
+                            <p class="text-sm text-gray-500">Excel ou CSV</p>
+                        </div>
+                    </div>
+
+                    <div id="uploadStatus" class="mt-4 hidden">
+                        <div class="flex items-center text-green-600">
+                            <i class="fas fa-check-circle mr-2"></i>
+                            <span id="uploadStatusText"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-message mr-2 text-green-500"></i>
+                        Mensagem Padrão
+                    </h2>
+                    
+                    <textarea 
+                        id="messageTemplate" 
+                        rows="4" 
+                        class="w-full text-base p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-white dark:bg-gray-700 text-gray-800 dark:text-white"
+                        placeholder="Digite sua mensagem... Use {NOME} para personalizar com o nome da pessoa"
+                    >👋 Olá, {NOME}! Hoje é um dia especial para você, feliz aniversário!
+
+🎉 Quero desejar muita saúde, paz e prosperidade em sua vida. Que cada conquista seja motivo de alegria e inspiração. 
+✨ Conte sempre comigo para trabalharmos juntos pelo futuro de nossa cidade. 
+
+🎉 Muitas felicidades e sucesso! 🤝</textarea>
+
+                    <div class="mt-3 text-sm text-gray-500">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Use <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">{NOME}</code> para incluir o nome da pessoa
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-cog mr-2 text-purple-500"></i>
+                        Configurações
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="flex items-center text-gray-700 dark:text-gray-300">
+                                <input type="checkbox" id="autoSend" class="mr-2 rounded">
+                                Envio automático diário
+                            </label>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 dark:text-gray-300 mb-2">Horário de envio:</label>
+                            <input type="time" id="sendTime" value="09:00" 
+                                class="w-full text-base p-2 border border-gray-300 dark:border-gray-600 rounded focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-birthday-cake mr-2 text-yellow-500"></i>
+                        Aniversariantes de Hoje
+                        <span id="todayCount" class="ml-2 bg-red-500 text-white text-sm px-2 py-1 rounded-full">0</span>
+                    </h2>
+                    
+                    <div id="todayBirthdays" class="space-y-3">
+                        <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+                            <i class="fas fa-calendar-alt text-4xl mb-3"></i>
+                            <p>Nenhum aniversariante hoje</p>
+                            <p class="text-sm">Faça upload dos dados para verificar</p>
+                        </div>
+                    </div>
+
+                    <button id="sendTodayMessages" 
+                            class="w-full mt-4 bg-green-500 hover:bg-green-600 text-white py-3 px-4 rounded-lg font-medium transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            disabled>
+                        <i class="fab fa-whatsapp mr-2"></i>
+                        Enviar Mensagens de Hoje (Todos)
+                    </button>
+                </div>
+
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-calendar-week mr-2 text-blue-500"></i>
+                        Próximos 7 Dias
+                    </h2>
+                    
+                    <div id="upcomingBirthdays" class="space-y-2">
+                        <div class="text-center text-gray-500 dark:text-gray-400 py-4">
+                            <p>Carregue os dados para ver os próximos aniversários</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                        <i class="fas fa-history mr-2 text-indigo-500"></i>
+                        Histórico de Envios
+                    </h2>
+                    
+                    <div id="sendLog" class="space-y-2 max-h-64 overflow-y-auto">
+                        <div class="text-center text-gray-500 dark:text-gray-400 py-4">
+                            <p>Nenhum envio realizado ainda</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">Confirmar Envio</h3>
+            <p id="confirmMessage" class="text-gray-600 dark:text-gray-300 mb-6"></p>
+            <div class="flex justify-end space-x-3">
+                <button id="cancelSend" class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
+                    Cancelar
+                </button>
+                <button id="confirmSend" class="px-4 py-2 bg-green-500 text-white hover:bg-green-600 rounded">
+                    <i class="fab fa-whatsapp mr-1"></i>
+                    Enviar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="alertModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-sm w-full mx-4">
+            <div class="flex items-center mb-4">
+                <i class="fas fa-exclamation-triangle text-yellow-500 mr-3"></i>
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white">Atenção</h3>
+            </div>
+            <p id="alertMessage" class="text-gray-600 dark:text-gray-300 mb-6"></p>
+            <div class="flex justify-end">
+                <button class="px-4 py-2 bg-blue-500 text-white hover:bg-blue-600 rounded" onclick="document.getElementById('alertModal').classList.add('hidden')">
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados em memória
+        let contactsData = [];
+        let sendHistory = [];
+        let todayBirthdaysList = []; // Array global para armazenar os aniversariantes do dia
+        const LOCAL_STORAGE_KEY = 'birthdayBotData';
+
+        // Configuração de modo escuro
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        // Atualizar data atual
+        function updateCurrentDate() {
+            const now = new Date();
+            const options = { 
+                day: '2-digit', 
+                month: '2-digit', 
+                year: 'numeric',
+                weekday: 'long'
+            };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('pt-BR', options);
+        }
+
+        // ====================================================================
+        // FUNÇÕES DE LIMPEZA E PADRONIZAÇÃO DE TELEFONE
+        // (Lógica de leitura e padronização mantida do passo anterior)
+        // ====================================================================
+
+        function cleanPhoneNumber(value) {
+            if (value === null || value === undefined || value === 'N/A') {
+                return '';
+            }
+            let phoneStr;
+            if (typeof value === 'number') {
+                phoneStr = value.toFixed(0); 
+            } else {
+                phoneStr = value.toString();
+            }
+            return phoneStr.replace(/[^0-9]/g, ''); 
+        }
+
+        function standardizePhoneNumber(cleanedPhone) {
+            if (cleanedPhone.length < 10) return '';
+
+            let ddi = '55';
+            let finalPhone = cleanedPhone;
+
+            if (finalPhone.startsWith('55') && finalPhone.length >= 12) {
+                finalPhone = finalPhone.substring(2);
+            }
+
+            let ddd = finalPhone.substring(0, 2);
+            let number = finalPhone.substring(2);
+
+            if (number.length === 8) {
+                number = '9' + number;
+            }
+
+            return ddi + ddd + number;
+        }
+
+        // ====================================================================
+        // PROCESSAMENTO DE DADOS
+        // ====================================================================
+
+        function processSpreadsheet(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+                    
+                    parseContactData(jsonData, 'spreadsheet');
+                } catch (error) {
+                    showAlert('Erro ao processar planilha: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseContactData(data, source) {
+            contactsData = [];
+            let validCount = 0;
+            
+            data.forEach((row, index) => {
+                try {
+                    const name = findValue(row, ['nome', 'name', 'person', 'pessoa', 'cliente']);
+                    const dateValue = findValue(row, ['nascimento', 'birthday', 'birth', 'data', 'date']);
+                    const phoneRaw = findValue(row, ['telefone', 'phone', 'whatsapp', 'celular', 'mobile', 'fone']);
+
+                    if (name && dateValue) {
+                        const birthDate = parseDate(dateValue);
+                        if (birthDate) {
+                            const cleaned = cleanPhoneNumber(phoneRaw);
+                            const stdPhone = standardizePhoneNumber(cleaned);
+
+                            contactsData.push({
+                                name: name.toString().trim(),
+                                birthDate: birthDate,
+                                phone: stdPhone,
+                                originalPhone: phoneRaw,
+                                row: index + 1
+                            });
+                            
+                            if (stdPhone) validCount++;
+                        }
+                    }
+                } catch (error) {
+                    console.log(`Erro na linha ${index + 1}:`, error);
+                }
+            });
+
+            if (contactsData.length > 0) {
+                document.getElementById('uploadStatus').classList.remove('hidden');
+                document.getElementById('uploadStatusText').textContent = 
+                    `${contactsData.length} contatos carregados. ${validCount} telefones válidos.`;
+                updateBirthdayLists();
+                saveData();
+            } else {
+                showAlert('Nenhum dado válido encontrado. Verifique as colunas (Nome, Nascimento, Fone).');
+            }
+        }
+
+        function findValue(obj, possibleKeys) {
+            const keys = Object.keys(obj);
+            for (let possibleKey of possibleKeys) {
+                const foundKey = keys.find(key => 
+                    key.toLowerCase().includes(possibleKey.toLowerCase())
+                );
+                if (foundKey && obj[foundKey] !== undefined && obj[foundKey] !== null) {
+                    return obj[foundKey];
+                }
+            }
+            return null;
+        }
+
+        function parseDate(dateValue) {
+            if (!dateValue) return null;
+            let dateStr = dateValue.toString().trim();
+            
+            if (!isNaN(dateValue) && dateValue > 25000) {
+                const excelDate = new Date((dateValue - 25569) * 86400 * 1000);
+                excelDate.setMinutes(excelDate.getMinutes() + excelDate.getTimezoneOffset());
+                return excelDate.getFullYear() > 1900 ? excelDate : null;
+            }
+            
+            const formats = [
+                /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, 
+                /^(\d{4})-(\d{1,2})-(\d{1,2})$/    
+            ];
+            
+            for (let format of formats) {
+                const match = dateStr.match(format);
+                if (match) {
+                    let d, m, y;
+                    if (format.source.startsWith('^(\\d{4})')) {
+                        y = parseInt(match[1]); m = parseInt(match[2])-1; d = parseInt(match[3]);
+                    } else {
+                        d = parseInt(match[1]); m = parseInt(match[2])-1; y = parseInt(match[3]);
+                    }
+                    const date = new Date(y, m, d);
+                    if (date.getFullYear() === y && date.getMonth() === m && date.getDate() === d) return date;
+                }
+            }
+            const direct = new Date(dateStr);
+            return (!isNaN(direct) && direct.getFullYear() > 1900) ? direct : null;
+        }
+
+        // ====================================================================
+        // LÓGICA DE LISTAGEM E ENVIO
+        // ====================================================================
+
+        function getTodayBirthdays() {
+            const today = new Date();
+            const d = today.getDate();
+            const m = today.getMonth();
+            
+            // Popula o array global de aniversariantes de hoje
+            todayBirthdaysList = contactsData.filter(contact => {
+                return contact.birthDate.getDate() === d && contact.birthDate.getMonth() === m;
+            });
+            
+            return todayBirthdaysList;
+        }
+
+        function getUpcomingBirthdays() {
+            const today = new Date();
+            const upcoming = [];
+            
+            for (let i = 1; i <= 7; i++) {
+                const checkDate = new Date(today);
+                checkDate.setDate(today.getDate() + i);
+                
+                const dayBirthdays = contactsData.filter(contact => {
+                    return contact.birthDate.getDate() === checkDate.getDate() && 
+                           contact.birthDate.getMonth() === checkDate.getMonth();
+                });
+                
+                if (dayBirthdays.length > 0) {
+                    upcoming.push({ date: checkDate, birthdays: dayBirthdays });
+                }
+            }
+            return upcoming;
+        }
+
+        function updateBirthdayLists() {
+            const todayList = getTodayBirthdays();
+            const upcomingList = getUpcomingBirthdays();
+            
+            // Renderiza Hoje
+            const todayContainer = document.getElementById('todayBirthdays');
+            document.getElementById('todayCount').textContent = todayList.length;
+            
+            if (todayList.length > 0) {
+                todayContainer.innerHTML = todayList.map((person, index) => {
+                    const phoneDisplay = person.phone ? person.phone : '<span class="text-red-500">Tel. Inválido</span>';
+                    
+                    // BOTÃO INDIVIDUAL DE ENVIO
+                    const buttonHtml = person.phone ? 
+                        `<button onclick="sendIndividualMessage(${index})" class="bg-green-500 hover:bg-green-600 text-white text-sm py-1 px-3 rounded-lg flex items-center shadow transition-colors">
+                            <i class="fab fa-whatsapp mr-1"></i> Enviar
+                        </button>` : 
+                        // Ícone para contatos sem telefone válido
+                        `<i class="fas fa-gift text-yellow-500" title="Telefone Inválido"></i>`;
+
+                    return `
+                        <div class="flex items-center justify-between p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                            <div class="flex-1 min-w-0">
+                                <div class="font-medium text-gray-800 dark:text-white">${person.name}</div>
+                                <div class="text-sm text-gray-600 dark:text-gray-400">
+                                    ${phoneDisplay}
+                                </div>
+                            </div>
+                            <div>${buttonHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('sendTodayMessages').disabled = false;
+                document.getElementById('sendTodayMessages').classList.remove('disabled:bg-gray-400');
+            } else {
+                todayContainer.innerHTML = `<div class="text-center text-gray-500 dark:text-gray-400 py-8"><i class="fas fa-calendar-alt text-4xl mb-3"></i><p>Nenhum aniversariante hoje</p></div>`;
+                document.getElementById('sendTodayMessages').disabled = true;
+                document.getElementById('sendTodayMessages').classList.add('disabled:bg-gray-400');
+            }
+
+            // Renderiza Próximos
+            const upcomingContainer = document.getElementById('upcomingBirthdays');
+            if (upcomingList.length > 0) {
+                upcomingContainer.innerHTML = upcomingList.map(day => `
+                    <div class="border-l-4 border-blue-500 pl-3 py-2">
+                        <div class="font-medium text-gray-800 dark:text-white">
+                            ${day.date.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'2-digit'})}
+                        </div>
+                        <div class="text-sm text-gray-600 dark:text-gray-400">
+                            ${day.birthdays.map(p => p.name).join(', ')}
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                upcomingContainer.innerHTML = `<div class="text-center text-gray-500 dark:text-gray-400 py-4"><p>Nenhum aniversário nos próximos 7 dias</p></div>`;
+            }
+        }
+
+        // Função para envio individual (chamada pelo botão de cada contato)
+        function sendIndividualMessage(index) {
+            const person = todayBirthdaysList[index];
+            if (person) {
+                const template = document.getElementById('messageTemplate').value;
+                const msg = template.replace(/{NOME}/g, person.name);
+                sendWhatsAppLink(person, msg);
+            } else {
+                showAlert('Erro: Contato não encontrado para o envio individual.');
+            }
+        }
+
+        // ENVIO DO WHATSAPP (Abertura de Link UNIVERSAL)
+        function sendWhatsAppLink(person, message) {
+            if (!person.phone || person.phone.length < 10) {
+                sendHistory.unshift({ timestamp: new Date(), person: person, success: false, error: 'Telefone inválido' });
+                updateSendLog();
+                showAlert(`Erro: Telefone inválido para ${person.name}.`);
+                return;
+            }
+
+            const encodedMessage = encodeURIComponent(message);
+            // Link universal para Web, Desktop e Mobile
+            const whatsappUrl = `https://api.whatsapp.com/send?phone=${person.phone}&text=${encodedMessage}`;
+            
+            window.open(whatsappUrl, '_blank');
+
+            sendHistory.unshift({ timestamp: new Date(), person: person, success: true, error: 'Link aberto' });
+            updateSendLog();
+        }
+
+        function updateSendLog() {
+            const logContainer = document.getElementById('sendLog');
+            if (sendHistory.length === 0) {
+                logContainer.innerHTML = `<div class="text-center text-gray-500 dark:text-gray-400 py-4"><p>Nenhum envio realizado ainda</p></div>`;
+                return;
+            }
+            logContainer.innerHTML = sendHistory.slice(0, 10).map(log => `
+                <div class="flex items-start space-x-3 p-3 ${log.success ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'} rounded">
+                    <i class="fas ${log.success ? 'fa-check-circle text-green-500' : 'fa-times-circle text-red-500'} mt-1"></i>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm font-medium text-gray-800 dark:text-white">${log.person.name}</div>
+                        <div class="text-xs text-gray-600 dark:text-gray-400">${log.timestamp.toLocaleTimeString()} • ${log.error}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ====================================================================
+        // STORAGE E UTILITÁRIOS
+        // ====================================================================
+
+        function saveData() {
+            try {
+                const dataToSave = {
+                    contacts: contactsData.map(c => ({...c, birthDate: c.birthDate.toISOString()})),
+                    history: sendHistory.map(h => ({...h, timestamp: h.timestamp.toISOString()})),
+                    config: {
+                        template: document.getElementById('messageTemplate').value,
+                        auto: document.getElementById('autoSend').checked,
+                        time: document.getElementById('sendTime').value
+                    }
+                };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(dataToSave));
+            } catch(e) { console.error('Erro ao salvar', e); }
+        }
+
+        function loadData() {
+            try {
+                const data = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY));
+                if (data) {
+                    if (data.contacts) {
+                        contactsData = data.contacts.map(c => ({...c, birthDate: new Date(c.birthDate)}));
+                        updateBirthdayLists();
+                    }
+                    if (data.history) sendHistory = data.history.map(h => ({...h, timestamp: new Date(h.timestamp)}));
+                    if (data.config) {
+                        document.getElementById('messageTemplate').value = data.config.template;
+                        document.getElementById('autoSend').checked = data.config.auto;
+                        document.getElementById('sendTime').value = data.config.time;
+                    }
+                    if(contactsData.length > 0) {
+                        document.getElementById('uploadStatus').classList.remove('hidden');
+                        document.getElementById('uploadStatusText').textContent = `${contactsData.length} contatos recuperados da memória.`;
+                    }
+                    updateSendLog(); // Carrega o log
+                }
+            } catch(e) { console.error('Erro ao carregar', e); }
+        }
+
+        function showConfirmDialog(message, onConfirm) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmMessage').textContent = message;
+            modal.classList.remove('hidden');
+            
+            const confirmBtn = document.getElementById('confirmSend');
+            const cancelBtn = document.getElementById('cancelSend');
+            
+            const newConfirm = confirmBtn.cloneNode(true);
+            const newCancel = cancelBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirm, confirmBtn);
+            cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
+            
+            newConfirm.addEventListener('click', () => {
+                modal.classList.add('hidden');
+                onConfirm();
+            });
+            newCancel.addEventListener('click', () => modal.classList.add('hidden'));
+        }
+
+        function showAlert(message) {
+            document.getElementById('alertMessage').textContent = message;
+            document.getElementById('alertModal').classList.remove('hidden');
+        }
+
+        // Listeners
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            if (this.files[0]) processSpreadsheet(this.files[0]);
+        });
+
+        // Evento do botão de Envio em Massa (Mantido, mas agora o envio individual é possível)
+        document.getElementById('sendTodayMessages').addEventListener('click', function() {
+            const list = getTodayBirthdays();
+            const template = document.getElementById('messageTemplate').value;
+            
+            showConfirmDialog(`Enviar mensagens para ${list.length} pessoa(s)? (Serão abertas várias abas)`, async () => {
+                const btn = document.getElementById('sendTodayMessages');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Enviando...';
+
+                for (const p of list) {
+                    const msg = template.replace(/{NOME}/g, p.name);
+                    sendWhatsAppLink(p, msg);
+                    // Pequeno delay para evitar bloqueio de popup
+                    await new Promise(r => setTimeout(r, 500)); 
+                }
+                
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fab fa-whatsapp mr-2"></i>Enviar Mensagens de Hoje (Todos)';
+                saveData();
+            });
+        });
+
+        // Auto Save nos inputs
+        ['messageTemplate', 'autoSend', 'sendTime'].forEach(id => {
+            document.getElementById(id).addEventListener('change', saveData);
+        });
+
+        // Init
+        updateCurrentDate();
+        loadData();
+        setInterval(updateCurrentDate, 60000);
+
+        // Check automático (Mantido para o envio automático)
+        let lastCheck = new Date().toDateString();
+        setInterval(() => {
+            const now = new Date();
+            const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            const isAuto = document.getElementById('autoSend').checked;
+            const targetTime = document.getElementById('sendTime').value;
+            
+            if (isAuto && time === targetTime && now.toDateString() !== lastCheck) {
+                const list = getTodayBirthdays();
+                if (list.length > 0) {
+                    document.getElementById('sendTodayMessages').click();
+                    lastCheck = now.toDateString();
+                }
+            }
+        }, 30000);
+
+    </script>
+</body>
+</html>
